@@ -1,34 +1,37 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
-const defaultItems = [
-           {
-        id: "test-file-5",
-        filename: "notes.txt",
-        icon: "/file.svg",
-        type: "file",
-        isSystem: true,
-        row: 0,
-        col: 0,
-        content: "Hello Gng!"
-    },
-
-]
 
 const useDesktopStore = create(
     persist(
         (set, get) => ({
 
             //Icon resizing 
-            desktopItems: defaultItems,
+            desktopItems: [],
 
             iconSize: { width: 46, height: 46 },
 
             setIconSize: (size) => set({ iconSize: size }),
 
+            loadDesktopItems: (entries, rows, cols) => {
+                const currentItems = get().desktopItems
+
+                entries.forEach((entry) => {
+                    const exists = currentItems.some(
+                        (item) => item.id === entry.id
+                    )
+
+                    if (!exists) {
+                        get().addItem(
+                            entry, rows, cols, 0, 0
+                        )
+                    }
+                })
+            },
+
 
             //To add new file or folder
-            addItem: (filename, type, rows, cols, preferredRow, preferredCol) => {
+            addItem: (entry, rows, cols, preferredRow, preferredCol) => {
                 const items = get().desktopItems
 
                 if (rows <= 0 || cols <=0 ) return
@@ -61,14 +64,12 @@ const useDesktopStore = create(
 
 
                 const newItem = {
-                    id: crypto.randomUUID(),
-                    filename,
-                    icon: type === "folder" ? "/folder.svg" : `/${type}.svg`,
-                    type,
-                    isSystem: false,
+                    id: entry.id,
+                    filename: entry.name,
+                    icon: entry.type === "folder" ? "/folder.svg" : `/${entry.type}.svg`,
+                    type: entry.type,
                     row: bestPosition.row,
                     col: bestPosition.col,
-                    content: type === "file" ? "" : undefined
                 }
 
                 set((state) => ({
@@ -81,7 +82,7 @@ const useDesktopStore = create(
             //Remove but only non system items
             removeItem: (id) => set((state) => ({
                 desktopItems: state.desktopItems.filter(
-                    (item) => item.id !== id || item.isSystem
+                    (item) => item.id !== id 
                 )
             })),
 
@@ -206,24 +207,6 @@ const useDesktopStore = create(
         },
 
 
-
-        //For files
-
-            getFileContent: (id) => {
-                const file = get().desktopItems.find((item) => item.id === id)
-                return file?.content ?? ""
-            },
-
-            updateFileContent: (id, newContent) => set((state) => ({
-                desktopItems: state.desktopItems.map((item) =>{
-
-                  if (item.id !== id) return item
-                  if (item.isSystem) return item
-
-                  return { ...item, content: newContent }
-            })
-            })),
-
         //Auto Arrange Icons
         autoArrange: (rows, cols) => {
             const items = get().desktopItems
@@ -249,7 +232,7 @@ const useDesktopStore = create(
         },
 
             //Restore default icons
-            resetDesktop: () => set({ desktopItems: defaultItems })
+            resetDesktop: () => set({ desktopItems: [] })
 
            
         }),

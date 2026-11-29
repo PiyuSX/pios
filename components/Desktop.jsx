@@ -7,6 +7,7 @@ import useDesktopStore from "@/app/store/useDesktopStore";
 import { notify } from "@/app/store/useNotificationStore";
 import WindowManager from "./windows/WindowManager";
 import Dock from "./Dock";
+import useFileSystemStore from "@/app/store/useFileSystemStore"
 
 const Desktop = ({ setCurrentScreen }) => {
 
@@ -29,6 +30,17 @@ const Desktop = ({ setCurrentScreen }) => {
   const [renamingId, setRenamingId] = useState(null)
 
   const removeItem = useDesktopStore((state) => state.removeItem)
+
+  const initializeFilesystem = useFileSystemStore((state) => state.initialize)
+  const openFolder = useFileSystemStore((state) => state.openFolder)
+  const filesystemEntries = useFileSystemStore((state) => state.entries)
+
+  const loadDesktopItems = useDesktopStore((state) => state.loadDesktopItems)
+  const createFolder = useFileSystemStore((state) => state.createFolder)
+  const createFile = useFileSystemStore((state) => state.createFile)
+  const renameEntry = useFileSystemStore((state) => state.renameEntry)
+  const deleteEntry = useFileSystemStore((state) => state.deleteEntry)
+  const currentFolderId = useFileSystemStore((state) => state.currentFolderId)
 
 
 
@@ -60,7 +72,26 @@ const Desktop = ({ setCurrentScreen }) => {
 
     window.addEventListener("click", closeMenu)
     window.addEventListener("resize", closeMenu)
+
+    const setupDesktop = async () => {
+      await initializeFilesystem()
+      await openFolder("system-desktop")
+    }
+
+    setupDesktop().catch(console.error)
   },[])
+
+
+  useEffect(() => {
+    if (currentFolderId !== "system-desktop") return
+    if (gridSize.rows <= 0 || gridSize.cols <= 0) return
+
+    loadDesktopItems(
+      filesystemEntries,
+      gridSize.rows,
+      gridSize.cols
+    )
+  }, [filesystemEntries, gridSize, loadDesktopItems, currentFolderId])
 
 
   const getPreferredPosition = () => {
@@ -86,7 +117,7 @@ const Desktop = ({ setCurrentScreen }) => {
   }
 
 
-  const handleMenuAction = (action) => {
+  const handleMenuAction = async (action) => {
     switch (action) {
       case "large-icons":
         setIconSize({ width: 56, height: 56 })
@@ -106,9 +137,10 @@ const Desktop = ({ setCurrentScreen }) => {
 
         if (!position || !gridInfo) break
 
+        const folder = await createFolder("New Folder")
+
         addItem(
-          "New Folder",
-          "folder",
+          folder,
           gridInfo.rows,
           gridInfo.cols,
           position.row,
@@ -123,9 +155,10 @@ const Desktop = ({ setCurrentScreen }) => {
 
         if (!position || !gridInfo) break
 
+        const file = await createFile("newfile.txt")
+
         addItem(
-          "newfile.txt",
-          "file",
+          file,
           gridInfo.rows,
           gridInfo.cols,
           position.row,
@@ -209,6 +242,5 @@ const Desktop = ({ setCurrentScreen }) => {
 }
 
 export default Desktop
-
 
 
