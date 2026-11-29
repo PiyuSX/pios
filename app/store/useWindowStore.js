@@ -43,7 +43,9 @@ const useWindowStore = create(
                 props,
                 ...position,
                 minimized: false,
-                maximized: false
+                maximized: false,
+                width: 600,
+                height: 400,
             }
 
             return {
@@ -122,6 +124,14 @@ const useWindowStore = create(
          window.id === id ? {...window, minimized: false} : window
         ),
         focusedWindowId: id
+    })),
+
+    resizeWindow: (id, x, y, width, height) => set((state) => ({
+        windows: state.windows.map((window) =>
+            window.id === id
+            ? {...window, x, y, width, height}
+            : window
+        )
     }))
 }),
 {

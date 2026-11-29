@@ -2,6 +2,7 @@
 
 import { useRef } from "react"
 import useWindowStore from "@/app/store/useWindowStore"
+import { MdHeight } from "react-icons/md"
 
 
 
@@ -10,8 +11,11 @@ const AppWindow = ({ window, children, onCloseRequest }) => {
     const bringFront = useWindowStore((state) => state.bringFront)
     const minimizeWindow = useWindowStore((state) => state.minimizeWindow)
     const moveWindow = useWindowStore((state) => state.moveWindow)
+    const resizeWindow = useWindowStore((state) => state.resizeWindow)
 
     const dragStart = useRef(null)
+
+    const resizeStart = useRef(null)
 
     const handlePointerDown = (e) => {
       if (e.button !== 0) return
@@ -51,6 +55,27 @@ const AppWindow = ({ window, children, onCloseRequest }) => {
       dragStart.current = null
     }
 
+    const handleResizeStart = (event, edge) => {
+      if (event.button !== 0) return
+
+      event.stopPropagation()
+      bringFront(window.id)
+      resizeStart.current = {
+        pointerId: event.pointerId,
+        edge,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: window.x ?? 80,
+        y: window.y ?? 80,
+        width: window.width ?? 600,
+        height: window.height ?? 400
+      }
+
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+
+    const handleresizeMove = (e) // Last session adding this for me only 🍌
+
 
 
   return (
@@ -60,7 +85,7 @@ const AppWindow = ({ window, children, onCloseRequest }) => {
         top: window.y ?? 80
        }}
        onMouseDown={() => bringFront(window.id)}>
-        <div className="group relative h-10 flex items-center justify-between px-4 bg-gray-100 cursor-move select-none"
+        <div className="group relative h-10 flex items-center justify-between px-4 bg-gray-100  select-none"
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerEnd}
