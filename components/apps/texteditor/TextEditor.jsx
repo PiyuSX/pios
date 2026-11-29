@@ -2,6 +2,7 @@
 
 
 import useDesktopStore from '@/app/store/useDesktopStore'
+import useFileSystemStore from "@/app/store/useFileSystemStore"
 import { useState, useEffect } from 'react'
 import { notify } from '@/app/store/useNotificationStore'
 
@@ -12,9 +13,16 @@ const TextEditor = ({ fileId, onRegisterClose }) => {
   state.desktopItems.find((item) => item.id === fileId)
   )
 
-  const updateFileContent = useDesktopStore(
+
+  const getFileContent = useFileSystemStore(
+    (state) => state.getFileContent
+  )
+
+
+  const updateFileContent = useFileSystemStore(
     (state) => state.updateFileContent
   )
+
 
   const [content, setContent] = useState(file?.content ?? "")
   const [saved, setSaved] = useState(true)
@@ -24,64 +32,99 @@ const TextEditor = ({ fileId, onRegisterClose }) => {
   const [readOnlyWarned, setReadOnlyWarned] = useState(false)
 
 
+  //loading content from DB
+  useEffect(() => {
+    let cancelled = false
+
+    const loadContent = async () => {
+      try {
+        setContent("")
+        setSaved(true)
+
+        const savedContent = await getFileContent(fileId)
+        if (!cancelled) {
+          setContent(savedContent ?? "")
+          setSaved(true)
+          setWarned(false)
+          setReadOnlyWarned(false)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          notify("Sigma Editor", "Couldn't load this file.")
+        }
+        
+      }
+    }
+
+    loadContent()
+
+    return () => {
+      cancelled = true
+    }
+  }, [fileId, getFileContent])
+
+
+
   const handleReadOnly = () => {
-    if (file.isSystem && !readOnlyWarned) {
+    if (file?.isSystem && !readOnlyWarned) {
       notify("Sigma Editor", "My file is read-only! Make a new one to write, and please leave a feedback in Comment Folder. 😹", 6000)
       setReadOnlyWarned(true)
     }
   }
 
-
-
-  useEffect(() => {
-    setContent(file?.content ?? "")
-    setSaved(true)
-    setWarned(false)
-    setReadOnlyWarned(false)
-  }, [fileId])
-
-
-  const handleChange = (e) => {
-    setContent(e.target.value)
-    setSaved(false)
-  }
-
-
-  const handleSave = () => {
-    updateFileContent(fileId, content)
-    setSaved(true)
-    setWarned(false)
-  }
-
-
-  const handleClose = () => {
-    if (!saved && !warned && !file.isSystem) {
-      notify("Sigma Editor", "Mate it , it will get lost 😿 Save it!")
-      setWarned(true)
-      return false
+  
+    const handleChange = (e) => {
+  
+      if(file?.isSystem) return
+  
+      setContent(e.target.value)
+      setSaved(false)
     }
-    return true
-  }
+    
+    const handleSave = async () => {
+      if (!file || file.isSystem) return
+  
+      try {
+        await updateFileContent(fileId, content)
+        setSaved(true)
+        setWarned(false)
+        
+      } catch (error) {
+        notify("Sigma Editor", "Couldn't save ts")
+      
+      }
+    }
+    
+      const handleClose = () => {
+        if (!file) return true
+        if (!saved && !warned && !file.isSystem) {
+          notify("Sigma Editor", "Mate it , it will get lost 😿 Save it!")
+          setWarned(true)
+          return false
+        }
+        return true
+      }
+
+ 
 
   useEffect(() => {
     onRegisterClose?.(handleClose)
   }, [saved, file, onRegisterClose, warned])
 
-  useEffect(() => {
+
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault()
-        updateFileContent(fileId, content)
-        setSaved(true)
-        setWarned(false)
+        handleSave()
+        return
+      }
+
+      if (
+        file?.isSystem && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")
+      ) {
+        handleReadOnly()
       }
     }
-
-    window.addEventListener("keydown", handleKeyDown)
-
-    return () => window.removeEventListener("keydown", handleKeyDown)
-
-  }, [content, fileId, updateFileContent])
 
 
   if (!file) {
@@ -109,7 +152,7 @@ const TextEditor = ({ fileId, onRegisterClose }) => {
       <textarea
         value={content}
         onChange={handleChange}
-        onKeyDown={handleReadOnly}
+        onKeyDown={handleKeyDown}
         placeholder='Start typing...'
         spellCheck={false}
         className={`min-h-0 flex-1 resize-none bg-background p-5 font-mono text-sm leading-7 outline-none cursor-text pointer-events-auto 

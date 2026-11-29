@@ -43,6 +43,7 @@ const DesktopIcons = ({
     cellHeight: 0,
   });
 
+  
 
   const displayItems = (() => {
     if (!grid.rows || !grid.cols) return [];

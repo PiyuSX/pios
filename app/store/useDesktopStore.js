@@ -14,25 +14,50 @@ const useDesktopStore = create(
             setIconSize: (size) => set({ iconSize: size }),
 
             loadDesktopItems: (entries, rows, cols) => {
-                const currentItems = get().desktopItems
+                const entryMap = new Map(entries.map(entry => [entry.id, entry]))
 
-                entries.forEach((entry) => {
-                    const exists = currentItems.some(
-                        (item) => item.id === entry.id
-                    )
+                const seenIds = new Set()
 
-                    if (!exists) {
-                        get().addItem(
-                            entry, rows, cols, 0, 0
+                const updatedItems = get().desktopItems.filter(
+                    item => {
+                        if (!entryMap.has(item.id) || seenIds.has(item.id)) {
+                            return false
+                        }
+
+                        seenIds.add(item.id)
+                        return true
+                    }).map(item => {
+                        const entry = entryMap.get(item.id)
+
+                        return {
+                            ...item,
+                            filename: entry.name,
+                            icon: entry.type === "folder" ? "/folder.svg" : `/${entry.type}.svg`,
+                            type: entry.type,
+                            isSystem: Boolean(entry.system ?? entry.isSystem)
+                        }
+
+                    })
+
+                    set({desktopItems: updatedItems})
+
+                    entries.forEach(entry => {
+                        const exists = get().desktopItems.some(
+                            item => item.id === entry.id
                         )
-                    }
-                })
+
+                        if (!exists) {
+                            get().addItem(entry, rows, cols, 0, 0)
+                        }
+                    })
             },
 
 
             //To add new file or folder
             addItem: (entry, rows, cols, preferredRow, preferredCol) => {
                 const items = get().desktopItems
+
+                if (items.some(item => item.id === entry.id)) return
 
                 if (rows <= 0 || cols <=0 ) return
 
@@ -70,6 +95,7 @@ const useDesktopStore = create(
                     type: entry.type,
                     row: bestPosition.row,
                     col: bestPosition.col,
+                    isSystem: Boolean(entry.system ?? entry.isSystem)
                 }
 
                 set((state) => ({

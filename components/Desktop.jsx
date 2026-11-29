@@ -55,9 +55,15 @@ const Desktop = ({ setCurrentScreen }) => {
     })
   }
 
-  const handleRename = (id, newName) => {
-    renameItem(id, newName)
-    setRenamingId(null)
+
+
+  const handleRename = async (id, newName) => {
+    try {
+      await renameEntry(id, newName)
+      setRenamingId(null)
+    } catch (error) {
+      notify("Rename Failed", error.message)
+    }
   }
 
   const cancelRename = () => {
@@ -79,7 +85,12 @@ const Desktop = ({ setCurrentScreen }) => {
     }
 
     setupDesktop().catch(console.error)
-  },[])
+
+    return () => {
+      window.removeEventListener("click", closeMenu)
+      window.removeEventListener("resize", closeMenu)
+    }
+  },[initializeFilesystem, openFolder])
 
 
   useEffect(() => {
@@ -117,6 +128,27 @@ const Desktop = ({ setCurrentScreen }) => {
   }
 
 
+  const getUniqueName = (name, entries) => {
+    const existingNames = entries.map(entry => entry.name)
+
+    const dotIndex = name.lastIndexOf(".")
+    const baseName = dotIndex > 0 ? name.slice(0, dotIndex) : name
+    const extension = dotIndex > 0 ? name.slice(dotIndex) : ""
+
+    let newName = name
+    let count = 1
+
+    while (existingNames.includes(newName)) {
+      newName = `${baseName}${count}${extension}`
+      count++
+    }
+
+    return newName
+}
+
+
+
+
   const handleMenuAction = async (action) => {
     switch (action) {
       case "large-icons":
@@ -137,15 +169,24 @@ const Desktop = ({ setCurrentScreen }) => {
 
         if (!position || !gridInfo) break
 
-        const folder = await createFolder("New Folder")
+        try {
+          const latestEntries = await useFileSystemStore.getState().refresh()
+          const folderName = getUniqueName("New Folder", latestEntries)
+          const folder = await createFolder(folderName)
 
-        addItem(
-          folder,
-          gridInfo.rows,
-          gridInfo.cols,
-          position.row,
-          position.col
-        )
+          console.log("Created folder", folder)
+
+          addItem(
+            folder,
+            gridInfo.rows,
+            gridInfo.cols,
+            position.row,
+            position.col
+          )
+        } catch (error) {
+          console.error("Folder creation failed:", error)
+          notify("Create Failed", error.message)
+        }
 
         break
       }
@@ -155,17 +196,28 @@ const Desktop = ({ setCurrentScreen }) => {
 
         if (!position || !gridInfo) break
 
-        const file = await createFile("newfile.txt")
+        try {
+          const latestEntires = await useFileSystemStore.getState().refresh()
+          const fileName = getUniqueName("newfile.txt", latestEntires)
+          const file = await createFile(fileName)
+          console.log("Created file=", file)
 
-        addItem(
-          file,
-          gridInfo.rows,
-          gridInfo.cols,
-          position.row,
-          position.col
-        )
+          addItem(
+            file,
+            gridInfo.rows,
+            gridInfo.cols,
+            position.row,
+            position.col
+          )
+
+        } catch (error) {
+          console.error("File creation failed", error)
+          notify("Create Failed", error.message)
+        }
+
         break
       }
+
       case "rename": {
         if (selectedId.length !== 1) break
 
@@ -176,14 +228,24 @@ const Desktop = ({ setCurrentScreen }) => {
       case "delete": {
         const items = useDesktopStore.getState().desktopItems
 
-        if (selectedId.some(id => items.find(item => item.id === id)?.isSystem)) {
+        const selectedItems = selectedId.map(id => items.find(item => item.id === id))
+        .filter(Boolean)
+
+        const protectedItems = selectedItems.filter(item => item.isSystem)
+        const deletableItems = selectedItems.filter(item => !item.isSystem)
+
+        if (protectedItems.length > 0) {
           notify("System", "Twin You can't delete my Stuff! 😼", "3000")
         }
-        
+        try {
+          for (const item of deletableItems) {
+            await deleteEntry(item.id)
+          } 
+        } catch (error) {
+          notify("Delete Failed", error.message)
+        }
 
-        selectedId.forEach((id) => removeItem(id))
         setSelectedId([])
-
         break
       }
 
