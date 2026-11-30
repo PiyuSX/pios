@@ -9,10 +9,12 @@ const apps = {
   "text-editor": TextEditor,
 };
 
-const WindowManager = () => {
+const WindowManager = ({workspaceSize }) => {
   const windows = useWindowStore((state) => state.windows);
 
   const [closeHandlers, setCloseHandlers] = useState({})
+
+  
 
   useEffect(() => {
     console.log("Windows changed", windows)
@@ -26,7 +28,9 @@ const WindowManager = () => {
       if (!App) return null
 
       return (
-      <AppWindow key={window.id} window={window} onCloseRequest={closeHandlers[window.id]}>
+      <AppWindow key={window.id} window={window} onCloseRequest={closeHandlers[window.id]}
+        workspaceSize={workspaceSize}
+      >
         <App 
          {...window.props}
          onRegisterClose={(handler) => 

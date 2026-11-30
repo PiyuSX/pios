@@ -8,6 +8,8 @@ import { notify } from "@/app/store/useNotificationStore";
 import WindowManager from "./windows/WindowManager";
 import Dock from "./Dock";
 import useFileSystemStore from "@/app/store/useFileSystemStore"
+import { useRef } from "react"
+
 
 const Desktop = ({ setCurrentScreen }) => {
 
@@ -41,6 +43,13 @@ const Desktop = ({ setCurrentScreen }) => {
   const renameEntry = useFileSystemStore((state) => state.renameEntry)
   const deleteEntry = useFileSystemStore((state) => state.deleteEntry)
   const currentFolderId = useFileSystemStore((state) => state.currentFolderId)
+
+
+  const workspaceRef = useRef(null)
+  const [workspaceSize, setWorkspaceSize] = useState({
+    width: 0,
+    height: 0,
+  })
 
 
 
@@ -147,6 +156,21 @@ const Desktop = ({ setCurrentScreen }) => {
 }
 
 
+  useEffect(() => {
+    const workspace = workspaceRef.current
+    if (!workspace) return
+
+    const observer = new ResizeObserver(() => {
+      setWorkspaceSize({
+        width: workspace.clientWidth,
+        height: workspace.clientHeight
+      })
+    })
+
+    observer.observe(workspace)
+
+    return () => observer.disconnect()
+  }, [])
 
 
   const handleMenuAction = async (action) => {
@@ -270,7 +294,9 @@ const Desktop = ({ setCurrentScreen }) => {
           <div className="shrink-0">
             <TopBar setCurrentScreen={setCurrentScreen} />
           </div>
-            <div className="relative flex-1 min-h-0 overflow-hidden">
+            <div 
+            ref={workspaceRef}
+            className="relative flex-1 min-h-0 overflow-hidden">
             <DesktopIcons
               setGridSize={setGridSize}
               setGridInfo={setGridInfo}
@@ -298,7 +324,7 @@ const Desktop = ({ setCurrentScreen }) => {
           />
         )}
         
-        <WindowManager />
+        <WindowManager workspaceSize={workspaceSize} />
     </div>
   )
 }

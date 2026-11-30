@@ -46,6 +46,7 @@ const useWindowStore = create(
                 maximized: false,
                 width: 600,
                 height: 400,
+                previousSize: null
             }
 
             return {
@@ -82,7 +83,10 @@ const useWindowStore = create(
                 props: { fileId: file.id },
                 ...position,
                 minimized: false,
-                maximized: false
+                maximized: false,
+                previousSize: null,
+                height: 600,
+                width: 400
             }
 
             return {
@@ -132,6 +136,36 @@ const useWindowStore = create(
             ? {...window, x, y, width, height}
             : window
         )
+    })),
+
+    maximizeWindow: (id, width, height) => set((state) => ({
+        windows: state.windows.map((window) => {
+            if (window.id !== id) return window
+
+            if (window.maximized) {
+                return {
+                    ...window,
+                    ...window.previousSize,
+                    maximized: false,
+                    previousSize: null
+                }
+            }
+ 
+            return {
+                ...window,
+                previousSize: {
+                    x: window.x,
+                    y: window.y,
+                    width: window.width,
+                    height: window.height
+                },
+                x: 0,
+                y: 0,
+                width,
+                height,
+                maximized: true
+            }
+        })
     }))
 }),
 {
