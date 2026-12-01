@@ -129,7 +129,7 @@ const AppWindow = ({ window, children, onCloseRequest, workspaceSize }) => {
 
 
   return (
-    <div className="z-50 absolute top-20 left-20 w-150 h-100 bg-background text-foreground border border-gray-300 rounded-lg overflow-hidden shadow-xl"
+    <div className="z-50 absolute bg-background text-foreground border border-gray-300 rounded-lg overflow-hidden shadow-xl"
        style={{
         left: window.x ?? 80,
         top: window.y ?? 80,
@@ -137,14 +137,13 @@ const AppWindow = ({ window, children, onCloseRequest, workspaceSize }) => {
         height: window.height ?? 400
        }}
        onMouseDown={() => bringFront(window.id)}>
-        <div className="group relative h-10 flex items-center justify-between px-4 bg-gray-100  select-none"
+        <div className="group relative h-5 flex items-center justify-end px-4 bg-gray-100  select-none"
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerEnd}
          onPointerCancel={handlePointerEnd}
          style={{ touchAction: "none" }}
         >
-         <h2 className="text-sm font-medium">SigmaEditor</h2>
 
          <div className=" pointer-events-none absolute text-[11px] font-medium text-muted opacity-0 group-has-[button:hover]:opacity-100 transition-opacity left-1/2 -translate-x-1/2">
            <span className="hidden group-has-[.btn-minimize:hover]:inline">Minimize Window</span>
