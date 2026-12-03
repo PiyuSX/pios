@@ -4,8 +4,8 @@ import { notify } from "../store/useNotificationStore"
 const ROOT_ID = "root"
 
 const SYSTEM_FOLDERS = [
-    { id: "system-desktop", name: "Desktop"},
-    { id: "system-downloads", name: "Downloads"}
+    { id: "system-desktop", name: "Desktop" },
+    { id: "system-downloads", name: "Downloads" }
 ]
 
 const VIRTUAL_FOLDER_IDS = [
@@ -15,22 +15,131 @@ const VIRTUAL_FOLDER_IDS = [
     "system-videos"
 ]
 
-//root & system folders
+const DEFAULT_FILES = [
+    {
+        id: "default-portfolio",
+        name: "Portfolio.txt",
+        system: true,
+        content: `PIYUSH RAJBANSHI
+PiyusX | Future Engineer
+Biratnagar, Nepal
+
+I'm passionate about engineering, with a strong interest in mathematics and web development, while exploring electronics, PCB design, and hardware.
+
+
+/ ABOUT
+
+I'm Piyush, a curious learner from Biratnagar, Nepal, passionate about technology and engineering.
+
+I enjoy building projects, experimenting with hardware, and participating in hackathons. I'm always exploring new ideas, learning new skills, and challenging myself to build things from scratch.
+
+Currently, I'm working towards pursuing higher education in Germany, with a long-term goal of becoming an engineer.
+
+
+/ PROJECTS
+
+1. CodeMate
+
+A developer matching platform where you create a dev profile, match with other developers, and jump into random video calls to collaborate on challenges and projects.
+
+Tech: Next.js, React, TailwindCSS, Node.js, Express.js, MongoDB, Zustand, WebRTC.
+
+
+2. BerryJS
+
+A lightweight, zero-dependency 2D game engine for the browser with scenes, actors, collisions, sprite animations, camera and sound.
+
+Tech: JavaScript, Node.js, Git.
+
+
+3. PiPad
+
+A custom 3x3 mechanical macropad built from scratch with 9 keys, a rotary encoder and a 128x32 OLED. It has 4 profiles, 36 macros and custom QMK firmware, with a KiCad PCB and a Fusion 360 enclosure.
+
+Tech: KiCad, Fusion 360, C.
+
+
+/ TECH STACK
+
+JavaScript
+Python
+C++
+C
+React
+Node.js
+Express.js
+TailwindCSS
+MongoDB
+Git
+KiCad
+Fusion 360
+
+
+/ CONTACT
+
+Email: piyushraj9825@gmail.com
+Email: hi@piyushrajbanshi.com.np
+
+GitHub: PiyuSX
+Instagram: PiyusX.builds
+
+
+© 2026 PiyusX
+`
+    },
+    {
+        id: "default-readme",
+        name: "README.txt",
+        system: true,
+        content: `WELCOME TO PiOS
+
+PiOS is a desktop operating system project built using Next.js and React.
+
+This is your personal desktop environment where you can organize files, create folders and work with applications.
+
+
+/ CURRENT FEATURES
+
+- Desktop environment
+- File and folder management
+- Text editor
+- Desktop icons
+- Dock and window management
+
+
+/ FUTURE UPDATES
+
+PiOS is still under development.
+
+More applications, features and improvements will be added in future updates.
+
+This project will continue to evolve as development progresses.
+
+
+Thanks for trying PiOS!
+`
+    }
+]
 
 export const initializeFilesystem = async () => {
     const db = await openDatabase()
 
     return new Promise((resolve, reject) => {
-        const transaction = db.transaction("entries", "readwrite")
+        const transaction = db.transaction(
+            ["entries", "fileContents"],
+            "readwrite"
+        )
+
         const store = transaction.objectStore("entries")
+        const contentStore = transaction.objectStore("fileContents")
 
         const request = store.getAll()
 
         request.onsuccess = () => {
             const existingIds = new Set(
                 request.result.map((entry) => entry.id)
-
             )
+
             VIRTUAL_FOLDER_IDS.forEach((id) => {
                 if (existingIds.has(id)) {
                     store.delete(id)
@@ -63,25 +172,48 @@ export const initializeFilesystem = async () => {
                     updatedAt: now
                 })
             })
+
+            DEFAULT_FILES.forEach((file) => {
+                if (existingIds.has(file.id)) return
+
+                store.add({
+                    id: file.id,
+                    name: file.name,
+                    type: "file",
+                    parentId: "system-desktop",
+                    system: false,
+                    createdAt: now,
+                    updatedAt: now
+                })
+
+                contentStore.add({
+                    id: file.id,
+                    content: file.content
+                })
+            })
         }
 
-        request.onerror = () => reject(request.error)
+        request.onerror = () => {
+            db.close()
+            reject(request.error)
+        }
 
         transaction.oncomplete = () => {
             db.close()
             resolve()
         }
 
+        transaction.onabort = () => {
+            db.close()
+            reject(transaction.error)
+        }
+
         transaction.onerror = () => {
             db.close()
             reject(transaction.error)
         }
-        
     })
 }
-
-
-// all items inside a folder
 
 export const getFolderContents = async (parentId) => {
     const db = await openDatabase()
@@ -96,6 +228,7 @@ export const getFolderContents = async (parentId) => {
             const contents = request.result.filter(
                 (entry) => entry.parentId === parentId
             )
+
             resolve(contents)
         }
 
@@ -106,9 +239,6 @@ export const getFolderContents = async (parentId) => {
     })
 }
 
-
-// Create new folder
-
 export const createFolder = async (name, parentId) => {
     const db = await openDatabase()
 
@@ -118,8 +248,8 @@ export const createFolder = async (name, parentId) => {
 
         const request = store.getAll()
 
-        let newFile = null
         let error = null
+
         request.onsuccess = () => {
             const entries = request.result
 
@@ -136,14 +266,14 @@ export const createFolder = async (name, parentId) => {
             const folderName = name.trim()
 
             const duplicate = entries.some(
-                (entry) => 
+                (entry) =>
                     entry.parentId === parentId &&
                     entry.name.toLowerCase() === folderName.toLowerCase()
             )
 
-            if (!name.trim() || duplicate) {
+            if (!folderName || duplicate) {
+                error = new Error("Invalid or duplicate name")
                 transaction.abort()
-                reject(new Error("Invalid or duplicate name"))
                 return
             }
 
@@ -160,13 +290,19 @@ export const createFolder = async (name, parentId) => {
             }
 
             store.add(folder)
-
-            resolve(folder)
         }
 
         request.onerror = () => reject(request.error)
 
-        transaction.oncomplete = () => db.close()
+        transaction.oncomplete = () => {
+            db.close()
+            resolve()
+        }
+
+        transaction.onabort = () => {
+            db.close()
+            reject(error || transaction.error)
+        }
 
         transaction.onerror = () => {
             db.close()
@@ -174,10 +310,6 @@ export const createFolder = async (name, parentId) => {
         }
     })
 }
-
-
-// Create new file
-
 
 export const createFile = async (name, parentId, content = "") => {
     const db = await openDatabase()
@@ -204,22 +336,24 @@ export const createFile = async (name, parentId, content = "") => {
             )
 
             if (!parent || parent.type !== "folder" || parentId === ROOT_ID) {
-                error = new Error("Invlaid parent folder: " + parentId)
+                error = new Error("Invalid parent folder: " + parentId)
                 transaction.abort()
                 return
             }
-            
+
             const fileName = name.trim()
 
             const duplicate = entries.some(
-                (entry) => 
+                (entry) =>
                     entry.parentId === parentId &&
                     entry.name.toLowerCase() === fileName.toLowerCase()
             )
 
             if (!fileName || duplicate) {
                 error = new Error(
-                    !fileName ? "Filename cant be empty": "A file with this name already exists"
+                    !fileName
+                        ? "Filename can't be empty"
+                        : "A file with this name already exists"
                 )
 
                 transaction.abort()
@@ -269,10 +403,6 @@ export const createFile = async (name, parentId, content = "") => {
     })
 }
 
-
-
-//Get file content
-
 export const getFileContent = async (fileId) => {
     const db = await openDatabase()
 
@@ -281,6 +411,7 @@ export const getFileContent = async (fileId) => {
         const store = transaction.objectStore("fileContents")
 
         const request = store.get(fileId)
+
         request.onsuccess = () => {
             if (!request.result) {
                 reject(new Error("File not found"))
@@ -291,6 +422,7 @@ export const getFileContent = async (fileId) => {
         }
 
         request.onerror = () => reject(request.error)
+
         transaction.oncomplete = () => db.close()
 
         transaction.onerror = () => {
@@ -299,9 +431,6 @@ export const getFileContent = async (fileId) => {
         }
     })
 }
-
-
-// update file content
 
 export const updateFileContent = async (fileId, newContent) => {
     const db = await openDatabase()
@@ -316,6 +445,7 @@ export const updateFileContent = async (fileId, newContent) => {
         const contentStore = transaction.objectStore("fileContents")
 
         const request = entriesStore.get(fileId)
+
         let error = null
 
         request.onsuccess = () => {
@@ -354,8 +484,6 @@ export const updateFileContent = async (fileId, newContent) => {
     })
 }
 
-
-
 export const renameEntry = async (entryId, newName) => {
     const db = await openDatabase()
 
@@ -364,8 +492,9 @@ export const renameEntry = async (entryId, newName) => {
         const store = transaction.objectStore("entries")
 
         const request = store.getAll()
+
         let error = null
-        let renameEntry = null
+        let renamedEntry = null
 
         request.onsuccess = () => {
             const entries = request.result
@@ -381,7 +510,7 @@ export const renameEntry = async (entryId, newName) => {
             }
 
             if (entry.system) {
-                error = new Error("Cannot rename Admin's entry")
+                error = new Error("Cannot rename a system entry")
                 transaction.abort()
                 return
             }
@@ -395,10 +524,10 @@ export const renameEntry = async (entryId, newName) => {
             }
 
             const duplicate = entries.some(
-                (item) => 
+                (item) =>
                     item.id !== entryId &&
-                item.parentId === entry.parentId &&
-                item.name.toLowerCase() === name.toLowerCase()
+                    item.parentId === entry.parentId &&
+                    item.name.toLowerCase() === name.toLowerCase()
             )
 
             if (duplicate) {
@@ -411,7 +540,7 @@ export const renameEntry = async (entryId, newName) => {
             entry.updatedAt = Date.now()
 
             store.put(entry)
-            renameEntry = entry
+            renamedEntry = entry
         }
 
         request.onerror = () => {
@@ -421,7 +550,7 @@ export const renameEntry = async (entryId, newName) => {
 
         transaction.oncomplete = () => {
             db.close()
-            resolve(renameEntry)
+            resolve(renamedEntry)
         }
 
         transaction.onabort = () => {
@@ -435,7 +564,6 @@ export const renameEntry = async (entryId, newName) => {
         }
     })
 }
-
 
 export const moveEntry = async (entryId, newParentId) => {
     const db = await openDatabase()
@@ -453,13 +581,12 @@ export const moveEntry = async (entryId, newParentId) => {
 
             const entry = entries.find(
                 (item) => item.id === entryId
-
             )
 
             const destination = entries.find(
                 (item) => item.id === newParentId
             )
-            
+
             if (!entry) {
                 error = new Error("Entry not found")
                 transaction.abort()
@@ -467,7 +594,7 @@ export const moveEntry = async (entryId, newParentId) => {
             }
 
             if (entry.system) {
-                error = new Error("Cannot move Admin's entry")
+                error = new Error("Cannot move a system entry")
                 transaction.abort()
                 return
             }
@@ -476,14 +603,13 @@ export const moveEntry = async (entryId, newParentId) => {
                 error = new Error("Invalid destination folder")
                 transaction.abort()
                 return
-            } 
+            }
 
             if (entry.parentId === newParentId) {
                 movedEntry = entry
                 return
             }
 
-            //Preventing moving into self or its kids
             let currentFolder = destination
 
             while (currentFolder) {
@@ -538,8 +664,6 @@ export const moveEntry = async (entryId, newParentId) => {
         }
     })
 }
-
-
 
 export const deleteEntry = async (entryId) => {
     const db = await openDatabase()
@@ -638,5 +762,3 @@ export const deleteEntry = async (entryId) => {
         }
     })
 }
-
-
