@@ -124,20 +124,21 @@ const Desktop = ({ setCurrentScreen }) => {
   const getPreferredPosition = () => {
     if (!gridInfo || !contextMenu) return null;
 
-    const desktop = document.querySelector("[data-desktop-grid]");
-    if (!desktop) return null;
+    const rect = gridInfo.rect;
 
-    const rect = desktop.getBoundingClientRect();
+    const col = Math.floor(
+        (contextMenu.x - rect.left) / gridInfo.cellWidth
+    );
 
-    const col = Math.floor((contextMenu.x - rect.left) / gridInfo.cellWidth);
-
-    const row = Math.floor((contextMenu.y - rect.top) / gridInfo.cellHeight);
+    const row = Math.floor(
+        (contextMenu.y - rect.top) / gridInfo.cellHeight
+    );
 
     return {
-      row: Math.max(0, Math.min(row, gridInfo.rows - 1)),
-      col: Math.max(0, Math.min(col, gridInfo.cols - 1)),
+        row: Math.max(0, Math.min(row, gridInfo.rows - 1)),
+        col: Math.max(0, Math.min(col, gridInfo.cols - 1)),
     };
-  };
+};
 
   const getUniqueName = (name, entries) => {
     const existingNames = entries.map((entry) => entry.name);
